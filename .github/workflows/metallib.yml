@@ -4,10 +4,14 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
-      engine_sha:
-        description: "Layr-Labs/mlxfast-nemotron35-30b-a3b-engine commit to build"
+      engine_repo:
+        description: "public Layr-Labs engine repo name"
         required: true
-        default: "3ece644de89055645263a4d5de1780a7702bdd8c"
+        default: "mlxfast-muse-glimmer-30b-engine"
+      engine_sha:
+        description: "engine commit to build"
+        required: true
+        default: "4547e72e"
 permissions:
   contents: read
 jobs:
@@ -15,14 +19,15 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 60
     env:
-      ENGINE_SHA: ${{ github.event.inputs.engine_sha || '3ece644de89055645263a4d5de1780a7702bdd8c' }}
+      ENGINE_SHA: ${{ github.event.inputs.engine_sha || '4547e72e' }}
+      ENGINE_REPO: ${{ github.event.inputs.engine_repo || 'mlxfast-muse-glimmer-30b-engine' }}
     steps:
       - name: Fetch public engine
         run: |
           git init engine
-          git -C engine remote add origin https://github.com/Layr-Labs/mlxfast-nemotron35-30b-a3b-engine.git
-          git -C engine fetch --depth 1 origin "$ENGINE_SHA"
-          git -C engine checkout --detach FETCH_HEAD
+          git -C engine remote add origin "https://github.com/Layr-Labs/${ENGINE_REPO}.git"
+          git -C engine fetch origin main
+          git -C engine checkout --detach "$ENGINE_SHA"
           git -C engine log -1 --format='%H %s'
       - name: Build release bench-worker and mlx.metallib
         working-directory: engine
@@ -40,5 +45,5 @@ jobs:
           shasum -a 256 ../out/*
       - uses: actions/upload-artifact@v4
         with:
-          name: mlx-metallib-${{ env.ENGINE_SHA }}
+          name: mlx-metallib-${{ env.ENGINE_REPO }}-${{ env.ENGINE_SHA }}
           path: out/

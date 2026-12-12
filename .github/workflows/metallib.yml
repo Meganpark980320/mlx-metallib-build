@@ -1,7 +1,5 @@
 name: metallib
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       engine_repo:
@@ -33,14 +31,16 @@ jobs:
         working-directory: engine
         run: |
           set -o pipefail
-          swift build -c release --force-resolved-versions --jobs 4 --product bench-worker 2>&1 | tail -3
+          swift build -c release --force-resolved-versions --jobs 4 --product bench-worker 2>&1 | tail -3 || echo "swift build failed (non-fatal; metallib needs only vendored sources)"
+          mkdir -p .build/release .build-worker/release
           MLXFAST_BUILD_JOBS=4 CMAKE_BUILD_PARALLEL_LEVEL=4 tools/build-mlx-metallib.sh --all-build-roots 2>&1 | tail -5
-          find .build -name "mlx.metallib*" -exec ls -la {} \;
+          find .build .build-worker -name "mlx.metallib*" -exec ls -la {} \;
           mkdir -p ../out
-          cp "$(find .build -path '*release*' -name mlx.metallib | head -1)" ../out/
-          cp "$(find .build -path '*release*' -name mlx.metallib.fingerprint | head -1)" ../out/ || true
+          cp .build-worker/release/mlx.metallib ../out/
+          cp .build-worker/release/mlx.metallib.fingerprint ../out/ || true
+          tools/build-mlx-metallib.sh --print-fingerprint > ../out/print-fingerprint.txt || true
           xcrun -sdk macosx metal -v 2>&1 | head -3 > ../out/metal-version.txt
-          sw_vers > ../out/runner-macos.txt; xcodebuild -version >> ../out/runner-macos.txt
+          sw_vers > ../out/runner-macos.txt; xcodebuild -version >> ../out/runner-macos.txt || true
           echo "$ENGINE_SHA" > ../out/engine-sha.txt
           shasum -a 256 ../out/*
       - uses: actions/upload-artifact@v4
